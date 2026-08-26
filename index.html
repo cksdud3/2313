@@ -1,0 +1,611 @@
+<title>스타더스트 대시</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap">
+<style>
+  :root{
+    --bg-void:#0a0a1a;
+    --bg-panel:#14142b;
+    --bg-panel-edge:#25254a;
+    --cyan:#4deeea;
+    --magenta:#ff2e88;
+    --gold:#ffd23f;
+    --violet:#7b2ff7;
+    --ink:#e8e6f0;
+    --ink-dim:#8886a8;
+    --danger:#ff5050;
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse at 50% 0%, #1b1b3a 0%, var(--bg-void) 60%);
+    color:var(--ink);
+    font-family:'Silkscreen', 'Courier New', monospace;
+    padding:28px 16px;
+    overflow-x:hidden;
+  }
+
+  .cabinet{
+    width:min(560px, 100%);
+    display:flex;
+    flex-direction:column;
+    gap:0;
+    background:linear-gradient(180deg, #1c1c3c, #131328);
+    border:3px solid var(--bg-panel-edge);
+    border-radius:22px;
+    padding:18px 18px 22px;
+    box-shadow:
+      0 0 0 1px rgba(77,238,234,0.08),
+      0 30px 60px -20px rgba(0,0,0,0.7),
+      inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+
+  .marquee{
+    text-align:center;
+    padding:4px 0 16px;
+  }
+
+  .marquee h1{
+    font-family:'Press Start 2P', monospace;
+    font-size:clamp(15px, 4vw, 22px);
+    margin:0;
+    letter-spacing:1px;
+    color:var(--cyan);
+    text-shadow:
+      0 0 6px rgba(77,238,234,0.9),
+      0 0 18px rgba(77,238,234,0.4),
+      3px 3px 0 var(--magenta);
+    text-wrap:balance;
+  }
+
+  .marquee p{
+    margin:8px 0 0;
+    font-size:12px;
+    letter-spacing:2px;
+    color:var(--ink-dim);
+    text-transform:uppercase;
+  }
+
+  .hud{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 14px;
+    background:var(--bg-panel);
+    border:2px solid var(--bg-panel-edge);
+    border-radius:10px 10px 0 0;
+    border-bottom:none;
+    font-family:'Press Start 2P', monospace;
+    font-size:10px;
+  }
+
+  .hud .stat{display:flex; flex-direction:column; gap:6px; align-items:flex-start;}
+  .hud .stat.right{align-items:flex-end;}
+  .hud .stat span.label{color:var(--ink-dim); font-size:8px;}
+  .hud .stat span.value{color:var(--gold); font-size:13px;}
+  .hud .lives{display:flex; gap:5px; font-size:14px; color:var(--magenta);}
+
+  .screen-wrap{
+    position:relative;
+    border:2px solid var(--bg-panel-edge);
+    border-radius:0 0 10px 10px;
+    overflow:hidden;
+    background:#000;
+  }
+
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    image-rendering:pixelated;
+    background:var(--bg-void);
+  }
+
+  .scanlines{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0px,
+      rgba(0,0,0,0) 1px,
+      rgba(0,0,0,0.18) 2px,
+      rgba(0,0,0,0.18) 3px
+    );
+    mix-blend-mode:multiply;
+  }
+
+  .vignette{
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    box-shadow: inset 0 0 60px 20px rgba(0,0,0,0.65);
+  }
+
+  .overlay{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:14px;
+    text-align:center;
+    background:rgba(8,8,20,0.86);
+    padding:24px;
+    transition:opacity 0.25s ease;
+  }
+
+  .overlay.hidden{
+    opacity:0;
+    pointer-events:none;
+  }
+
+  .overlay h2{
+    font-family:'Press Start 2P', monospace;
+    font-size:clamp(13px, 4vw, 18px);
+    margin:0;
+    color:var(--gold);
+    text-shadow:0 0 10px rgba(255,210,63,0.6);
+  }
+
+  .overlay .sub{
+    font-size:13px;
+    color:var(--ink-dim);
+    max-width:34ch;
+    line-height:1.6;
+  }
+
+  .overlay .final-score{
+    font-family:'Press Start 2P', monospace;
+    font-size:20px;
+    color:var(--cyan);
+  }
+
+  .btn{
+    font-family:'Press Start 2P', monospace;
+    font-size:11px;
+    color:var(--bg-void);
+    background:var(--cyan);
+    border:none;
+    padding:12px 22px;
+    border-radius:6px;
+    cursor:pointer;
+    box-shadow:0 4px 0 #2a9d9a, 0 4px 12px rgba(77,238,234,0.4);
+    transition:transform 0.08s ease;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:translateY(3px); box-shadow:0 1px 0 #2a9d9a;}
+  .btn:focus-visible{outline:3px solid var(--gold); outline-offset:3px;}
+
+  .controls-hint{
+    display:flex;
+    justify-content:center;
+    gap:18px;
+    padding-top:16px;
+    color:var(--ink-dim);
+    font-size:11px;
+    letter-spacing:1px;
+    flex-wrap:wrap;
+  }
+  .controls-hint kbd{
+    font-family:'Press Start 2P', monospace;
+    background:var(--bg-panel);
+    border:2px solid var(--bg-panel-edge);
+    border-bottom-width:3px;
+    padding:4px 6px;
+    border-radius:4px;
+    color:var(--ink);
+    font-size:9px;
+  }
+
+  .touch-pad{
+    display:none;
+    grid-template-columns:repeat(3, 56px);
+    grid-template-rows:repeat(2, 48px);
+    gap:6px;
+    justify-content:center;
+    margin-top:16px;
+  }
+  .touch-pad button{
+    font-family:'Press Start 2P', monospace;
+    background:var(--bg-panel);
+    border:2px solid var(--bg-panel-edge);
+    border-bottom-width:4px;
+    color:var(--cyan);
+    border-radius:8px;
+    font-size:14px;
+    touch-action:manipulation;
+  }
+  .touch-pad button:active{transform:translateY(2px); border-bottom-width:2px;}
+  #padUp{grid-column:2; grid-row:1;}
+  #padLeft{grid-column:1; grid-row:2;}
+  #padDown{grid-column:2; grid-row:2;}
+  #padRight{grid-column:3; grid-row:2;}
+
+  @media (hover:none) and (pointer:coarse){
+    .touch-pad{display:grid;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .btn, .touch-pad button{transition:none;}
+  }
+</style>
+
+<div class="cabinet">
+  <div class="marquee">
+    <h1>★ 스타더스트 대시 ★</h1>
+    <p>방향키로 피하고, 별을 모으세요</p>
+  </div>
+
+  <div class="hud">
+    <div class="stat">
+      <span class="label">SCORE</span>
+      <span class="value" id="scoreVal">0</span>
+    </div>
+    <div class="stat">
+      <span class="label">LIVES</span>
+      <span class="lives" id="livesVal">♥♥♥</span>
+    </div>
+    <div class="stat right">
+      <span class="label">BEST</span>
+      <span class="value" id="bestVal">0</span>
+    </div>
+  </div>
+
+  <div class="screen-wrap">
+    <canvas id="game" width="360" height="480"></canvas>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+
+    <div class="overlay" id="startOverlay">
+      <h2>게임 시작</h2>
+      <p class="sub">방향키(↑↓←→) 또는 WASD로 우주선을 움직여 떨어지는 운석을 피하고<br>노란 별을 모아 점수를 올리세요.</p>
+      <button class="btn" id="startBtn">START</button>
+    </div>
+
+    <div class="overlay hidden" id="overOverlay">
+      <h2>GAME OVER</h2>
+      <div class="final-score" id="finalScore">0</div>
+      <p class="sub" id="newBestMsg"></p>
+      <button class="btn" id="retryBtn">RETRY</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 이동</span>
+    <span><kbd>SPACE</kbd> 시작/재시작</span>
+  </div>
+
+  <div class="touch-pad">
+    <button id="padUp">▲</button>
+    <button id="padLeft">◀</button>
+    <button id="padDown">▼</button>
+    <button id="padRight">▶</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const scoreVal = document.getElementById('scoreVal');
+  const bestVal = document.getElementById('bestVal');
+  const livesVal = document.getElementById('livesVal');
+  const startOverlay = document.getElementById('startOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const finalScore = document.getElementById('finalScore');
+  const newBestMsg = document.getElementById('newBestMsg');
+  const startBtn = document.getElementById('startBtn');
+  const retryBtn = document.getElementById('retryBtn');
+
+  const STORAGE_KEY = 'stardust-dash-best';
+  let best = 0;
+  try {
+    best = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+  } catch(e){ best = 0; }
+  bestVal.textContent = best;
+
+  const PLAYER_SIZE = 20;
+  const player = { x: W/2 - PLAYER_SIZE/2, y: H - 60, w: PLAYER_SIZE, h: PLAYER_SIZE, speed: 4.2 };
+  const keys = {};
+
+  let state = 'idle';
+  let score = 0;
+  let lives = 3;
+  let invuln = 0;
+  let elapsed = 0;
+  let spawnTimer = 0;
+  let spawnInterval = 70;
+  let fallSpeed = 2.0;
+  let obstacles = [];
+  let stars = [];
+  let particles = [];
+  let bgStars = [];
+
+  for (let i = 0; i < 60; i++){
+    bgStars.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: Math.random()*1.6 + 0.4,
+      s: Math.random()*0.6 + 0.15,
+      tw: Math.random()*Math.PI*2
+    });
+  }
+
+  function resetGame(){
+    score = 0;
+    lives = 3;
+    invuln = 90;
+    elapsed = 0;
+    spawnTimer = 0;
+    spawnInterval = 70;
+    fallSpeed = 2.0;
+    obstacles = [];
+    stars = [];
+    particles = [];
+    player.x = W/2 - PLAYER_SIZE/2;
+    player.y = H - 60;
+    updateHud();
+  }
+
+  function updateHud(){
+    scoreVal.textContent = Math.floor(score);
+    livesVal.innerHTML = '<span style="color:var(--magenta)">' + '♥'.repeat(Math.max(lives,0)) + '</span>' + '<span style="opacity:.25">' + '♥'.repeat(Math.max(3-lives,0)) + '</span>';
+  }
+
+  function spawnObstacle(){
+    const w = 18 + Math.random()*26;
+    obstacles.push({
+      x: Math.random()*(W-w),
+      y: -30,
+      w, h: w,
+      speed: fallSpeed + Math.random()*1.2,
+      rot: Math.random()*Math.PI,
+      spin: (Math.random()-0.5)*0.08,
+      hue: Math.random() < 0.5 ? '#ff2e88' : '#7b2ff7'
+    });
+  }
+
+  function spawnStar(){
+    stars.push({
+      x: Math.random()*(W-14)+7,
+      y: -20,
+      r: 7,
+      speed: fallSpeed*0.85,
+      spin: 0.06
+    });
+  }
+
+  function spawnBurst(x, y, color){
+    for (let i=0;i<10;i++){
+      particles.push({
+        x, y,
+        vx:(Math.random()-0.5)*4,
+        vy:(Math.random()-0.5)*4,
+        life: 24,
+        color
+      });
+    }
+  }
+
+  function rectsOverlap(a,b){
+    return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+  }
+
+  function update(){
+    if (state !== 'playing') return;
+    elapsed++;
+
+    if (invuln > 0) invuln--;
+
+    let dx = 0, dy = 0;
+    if (keys['ArrowLeft'] || keys['a']) dx -= 1;
+    if (keys['ArrowRight'] || keys['d']) dx += 1;
+    if (keys['ArrowUp'] || keys['w']) dy -= 1;
+    if (keys['ArrowDown'] || keys['s']) dy += 1;
+    if (dx !== 0 && dy !== 0){ dx *= 0.7071; dy *= 0.7071; }
+    player.x += dx * player.speed;
+    player.y += dy * player.speed;
+    player.x = Math.max(4, Math.min(W - player.w - 4, player.x));
+    player.y = Math.max(4, Math.min(H - player.h - 4, player.y));
+
+    score += 0.08;
+    spawnInterval = Math.max(24, 70 - elapsed/28);
+    fallSpeed = Math.min(6.5, 2.0 + elapsed/240);
+
+    spawnTimer++;
+    if (spawnTimer >= spawnInterval){
+      spawnTimer = 0;
+      spawnObstacle();
+      if (Math.random() < 0.35) spawnStar();
+    }
+
+    for (let i = obstacles.length-1; i >= 0; i--){
+      const o = obstacles[i];
+      o.y += o.speed;
+      o.rot += o.spin;
+      if (o.y > H+40){ obstacles.splice(i,1); continue; }
+      if (invuln <= 0 && rectsOverlap(player, o)){
+        obstacles.splice(i,1);
+        lives--;
+        invuln = 90;
+        spawnBurst(player.x+player.w/2, player.y+player.h/2, '#ff2e88');
+        if (lives <= 0){ gameOver(); return; }
+      }
+    }
+
+    for (let i = stars.length-1; i >= 0; i--){
+      const s = stars[i];
+      s.y += s.speed;
+      if (s.y > H+20){ stars.splice(i,1); continue; }
+      const sb = { x:s.x-s.r, y:s.y-s.r, w:s.r*2, h:s.r*2 };
+      if (rectsOverlap(player, sb)){
+        stars.splice(i,1);
+        score += 15;
+        spawnBurst(s.x, s.y, '#ffd23f');
+      }
+    }
+
+    for (let i = particles.length-1; i >= 0; i--){
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.life <= 0) particles.splice(i,1);
+    }
+
+    updateHud();
+  }
+
+  function drawShip(x, y, w, h, blink){
+    if (blink) return;
+    ctx.save();
+    ctx.translate(x + w/2, y + h/2);
+    ctx.fillStyle = '#4deeea';
+    ctx.shadowColor = '#4deeea';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(0, -h/2);
+    ctx.lineTo(w/2, h/2);
+    ctx.lineTo(0, h/3);
+    ctx.lineTo(-w/2, h/2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd23f';
+    ctx.shadowBlur = 0;
+    ctx.fillRect(-2, h/4, 4, 6);
+    ctx.restore();
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    ctx.fillStyle = '#0a0a1a';
+    ctx.fillRect(0,0,W,H);
+    bgStars.forEach(s => {
+      s.tw += 0.02;
+      s.y += s.s;
+      if (s.y > H) s.y = 0;
+      const alpha = 0.4 + Math.sin(s.tw)*0.3;
+      ctx.fillStyle = `rgba(200,200,255,${Math.max(0,alpha)})`;
+      ctx.fillRect(s.x, s.y, s.r, s.r);
+    });
+
+    obstacles.forEach(o => {
+      ctx.save();
+      ctx.translate(o.x+o.w/2, o.y+o.h/2);
+      ctx.rotate(o.rot);
+      ctx.fillStyle = o.hue;
+      ctx.shadowColor = o.hue;
+      ctx.shadowBlur = 8;
+      const s = o.w/2;
+      ctx.beginPath();
+      ctx.moveTo(-s, -s*0.4);
+      ctx.lineTo(-s*0.3, -s);
+      ctx.lineTo(s*0.5, -s*0.6);
+      ctx.lineTo(s, 0);
+      ctx.lineTo(s*0.4, s);
+      ctx.lineTo(-s*0.5, s*0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    stars.forEach(s => {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.fillStyle = '#ffd23f';
+      ctx.shadowColor = '#ffd23f';
+      ctx.shadowBlur = 10;
+      const spikes = 4, outer = s.r, inner = s.r*0.4;
+      ctx.beginPath();
+      for (let i=0;i<spikes*2;i++){
+        const ang = (Math.PI/spikes)*i;
+        const r = i%2===0 ? outer : inner;
+        ctx.lineTo(Math.cos(ang)*r, Math.sin(ang)*r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+
+    particles.forEach(p => {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(p.life/24, 0);
+      ctx.fillRect(p.x, p.y, 3, 3);
+      ctx.globalAlpha = 1;
+    });
+
+    if (state === 'playing' || state === 'over'){
+      const blink = invuln > 0 && Math.floor(invuln/5)%2===0;
+      drawShip(player.x, player.y, player.w, player.h, blink);
+    }
+  }
+
+  function loop(){
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function gameOver(){
+    state = 'over';
+    const finalS = Math.floor(score);
+    finalScore.textContent = finalS;
+    if (finalS > best){
+      best = finalS;
+      try { localStorage.setItem(STORAGE_KEY, String(best)); } catch(e){}
+      bestVal.textContent = best;
+      newBestMsg.textContent = '★ 신기록 달성! ★';
+    } else {
+      newBestMsg.textContent = '';
+    }
+    overOverlay.classList.remove('hidden');
+  }
+
+  function startGame(){
+    resetGame();
+    state = 'playing';
+    startOverlay.classList.add('hidden');
+    overOverlay.classList.add('hidden');
+  }
+
+  startBtn.addEventListener('click', startGame);
+  retryBtn.addEventListener('click', startGame);
+
+  window.addEventListener('keydown', (e) => {
+    keys[e.key] = true;
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    if (e.key === ' '){
+      if (state !== 'playing') startGame();
+    }
+  }, { passive:false });
+  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+  function bindPad(id, key){
+    const el = document.getElementById(id);
+    const down = (ev) => { ev.preventDefault(); keys[key] = true; };
+    const up = (ev) => { ev.preventDefault(); keys[key] = false; };
+    el.addEventListener('touchstart', down, { passive:false });
+    el.addEventListener('touchend', up, { passive:false });
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('mouseleave', up);
+  }
+  bindPad('padUp','ArrowUp');
+  bindPad('padDown','ArrowDown');
+  bindPad('padLeft','ArrowLeft');
+  bindPad('padRight','ArrowRight');
+
+  updateHud();
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
